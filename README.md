@@ -5,13 +5,15 @@
 
 ![](_docs/img/banner.png)
 
-## 介绍
+[English](/README.md) | [中文](/README_zh-CN.md)
 
-Gopeed 是一款由`Golang`+`Flutter`开发的高速下载器，支持（HTTP、BitTorrent、Magnet）协议下载，并且支持全平台使用。
+## Introduction
 
-## 下载
+Gopeed is a high-speed downloader developed by `Golang`+`Flutter`, which supports (HTTP, BitTorrent, Magnet) protocol downloads and supports all platforms.
 
-**已支持平台**
+## Installation
+
+**Supported platforms**
 
 - [x] windows
 - [x] macos
@@ -20,44 +22,46 @@ Gopeed 是一款由`Golang`+`Flutter`开发的高速下载器，支持（HTTP、
 - [ ] ios
 - [x] web
 
-[点击前往](https://github.com/monkeyWie/gopeed/releases/latest)
+[Go Release](https://github.com/monkeyWie/gopeed/releases/latest)
 
-### 命令行工具
+### Command tool
 
-使用`go install`安装：
+use `go install`:
+
+````bash
 
 ```bash
 go install github.com/monkeyWie/gopeed/cmd/gopeed
-```
+````
 
-## 界面展示
+## Showcase
 
 ![](_docs/img/ui-demo.png)
 
-## 开发
+## Development
 
-本项目分为前端和后端两个部分，前端使用`flutter`，后端使用`Golang`，两边通过`http`协议进行通讯，在 unix 系统下，使用的是`unix socket`，在 windows 系统下，使用的是`tcp`协议。
+This project is divided into two parts, the front end uses `flutter`, the back end uses `Golang`, and the two sides communicate through the `http` protocol. On the unix system, `unix socket` is used, and on the windows system, `tcp` protocol is used.
 
-> 前端代码位于`ui/flutter`目录下。
+> The front code is located in the `ui/flutter` directory.
 
-### 环境要求
+### Environment
 
 1. Golang 1.9+
 2. Flutter 3.0+
 
-### 克隆项目
+### Clone
 
 ```bash
 git clone git@github.com:monkeyWie/gopeed.git
 ```
 
-### 编译
+### Build
 
-#### 桌面端
+#### Desktop
 
-首先需要按照[flutter desktop 官网文档](https://docs.flutter.dev/development/platform-integration/desktop)进行环境配置，然后需要准备好`cgo`环境，具体可以自行搜索。
+First, you need to configure the environment according to the [flutter desktop official website document](https://docs.flutter.dev/development/platform-integration/desktop), and then you need to prepare the `cgo` environment, which can be searched for yourself.
 
-构建命令：
+command:
 
 - windows
 
@@ -83,16 +87,16 @@ cd ui/flutter
 flutter build linux
 ```
 
-#### 移动端
+#### Mobile
 
-同样的也是需要准备好`cgo`环境，接着安装`gomobile`：
+Same as before, you also need to prepare the `cgo` environment, and then install `gomobile`:
 
 ```bash
 go install golang.org/x/mobile/cmd/gomobile@latest
 gomobile init
 ```
 
-构建命令：
+command:
 
 - android
 
@@ -102,11 +106,13 @@ cd ui/flutter
 flutter build apk
 ```
 
-#### Web 端（推荐本地调试使用）
+#### Web
 
-Web 端直接与后端 http 服务通讯，不需要额外准备环境。
+Web platform communicates directly with the backend http server, no additional environment is required.
 
-构建命令：
+```bash
+
+command:
 
 ```bash
 cd ui/flutter
@@ -116,6 +122,7 @@ cp -r ui/flutter/build/web cmd/web/dist
 go build -tags nosqlite,web -ldflags="-s -w" -o bin/ github.com/monkeyWie/gopeed/cmd/web
 ```
 
-## 开源许可
+## License
 
-基于 [GPLv3](LICENSE) 协议开源。
+[GPLv3](LICENSE)
+
