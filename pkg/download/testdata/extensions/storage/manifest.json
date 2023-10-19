@@ -1,6 +1,6 @@
 {
-  "name": "basic",
-  "title": "gopeed extension basic test",
+  "name": "storage",
+  "title": "gopeed extension storage test",
   "version": "0.0.1",
   "scripts": [
     {
