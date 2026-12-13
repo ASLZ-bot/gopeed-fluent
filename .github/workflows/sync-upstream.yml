@@ -12,6 +12,9 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    outputs:
+      synced: ${{ steps.sync.outputs.synced }}
+      version: ${{ steps.sync.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -25,6 +28,7 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
       - name: Check and sync upstream commits
+        id: sync
         run: |
           git remote add upstream https://github.com/GopeedLab/gopeed.git
           git fetch upstream main --tags --force
@@ -33,6 +37,7 @@ jobs:
           echo "Commits behind upstream: $BEHIND"
           if [ "$BEHIND" -eq 0 ]; then
             echo "Already up-to-date with upstream main."
+            echo "synced=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -68,4 +73,25 @@ jobs:
           fi
 
           git commit --allow-empty -m "chore: sync upstream GopeedLab/gopeed"
-          git push origin main
+
+          # Bump patch version based on this fork's own vX.Y.Z tags on origin
+          LATEST_TAG=$(git ls-remote --tags origin 'v*' | awk -F'/' '{print $3}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
+          LATEST_VER="${LATEST_TAG#v}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST_VER:-1.0.0}"
+          NEW_VER="${MAJOR}.${MINOR}.$((PATCH + 1))"
+
+          git tag "v${NEW_VER}"
+          git push origin main "v${NEW_VER}"
+
+          echo "synced=true" >> "$GITHUB_OUTPUT"
+          echo "version=${NEW_VER}" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: sync
+    if: needs.sync.outputs.synced == 'true'
+    uses: ./.github/workflows/build.yml
+    with:
+      version: ${{ needs.sync.outputs.version }}
+      publish_release: true
+    permissions:
+      contents: write

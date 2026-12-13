@@ -16,6 +16,15 @@ on:
         required: false
         default: true
         type: boolean
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      publish_release:
+        required: false
+        default: true
+        type: boolean
 
 env:
   GO_VERSION: "1.25.4"
@@ -33,7 +42,7 @@ jobs:
     steps:
       - id: ver
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "workflow_call" ]; then
             V="${{ inputs.version }}"
           else
             V="${GITHUB_REF#refs/tags/}"
@@ -47,6 +56,8 @@ jobs:
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_call' && needs.resolve-version.outputs.tag_name || '' }}
       - name: Enable long paths
         run: |
           git config --global core.longpaths true
@@ -110,6 +121,8 @@ jobs:
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_call' && needs.resolve-version.outputs.tag_name || '' }}
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -186,6 +199,8 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_call' && needs.resolve-version.outputs.tag_name || '' }}
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -220,7 +235,7 @@ jobs:
   release:
     needs: [resolve-version, build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.publish_release)
+    if: github.event_name == 'push' || ((github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && inputs.publish_release)
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v4
