@@ -74,13 +74,20 @@ jobs:
 
           git commit --allow-empty -m "chore: sync upstream GopeedLab/gopeed"
 
-          # Bump patch version based on this fork's own vX.Y.Z tags on origin
-          LATEST_TAG=$(git ls-remote --tags origin 'v*' | awk -F'/' '{print $3}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
-          LATEST_VER="${LATEST_TAG#v}"
-          IFS='.' read -r MAJOR MINOR PATCH <<< "${LATEST_VER:-1.0.0}"
-          NEW_VER="${MAJOR}.${MINOR}.$((PATCH + 1))"
+          # Sync version from upstream's latest stable vX.Y.Z tag; if already
+          # released on origin, append .1, .2, ... for subsequent main commits.
+          UPSTREAM_TAG=$(git ls-remote --tags upstream 'v*' | awk -F'/' '{print $3}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
+          UPSTREAM_VER="${UPSTREAM_TAG#v}"
+          BASE_VER="${UPSTREAM_VER:-1.0.0}"
 
-          git tag "v${NEW_VER}"
+          if ! git ls-remote --exit-code --tags origin "refs/tags/v${BASE_VER}" >/dev/null 2>&1; then
+            NEW_VER="${BASE_VER}"
+          else
+            LAST_REV=$(git ls-remote --tags origin "v${BASE_VER}.*" | awk -F'/' '{print $3}' | grep -E "^v${BASE_VER}\.[0-9]+$" | awk -F'.' '{print $NF}' | sort -n | tail -n1)
+            NEW_VER="${BASE_VER}.$(( ${LAST_REV:-0} + 1 ))"
+          fi
+
+          git tag -f "v${NEW_VER}"
           git push origin main "v${NEW_VER}"
 
           echo "synced=true" >> "$GITHUB_OUTPUT"
