@@ -65,7 +65,6 @@ dependencies:
   hive: ^2.2.3
   launch_at_startup: ^0.3.1
   args: ^2.5.0
-  toggle_switch: ^2.3.0
   permission_handler: ^11.3.1
   device_info_plus: ^11.1.0
   win32_registry: ^1.1.5

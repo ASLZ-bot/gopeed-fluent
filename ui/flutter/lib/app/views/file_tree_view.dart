@@ -1,13 +1,13 @@
 import 'package:checkable_treeview_fluent/checkable_treeview.dart';
-import 'package:fluent_ui/fluent_ui.dart' hide ToggleSwitch;
+import 'package:fluent_ui/fluent_ui.dart';
 import 'package:get/get.dart';
-import 'package:toggle_switch/toggle_switch.dart';
 
 import '../../api/model/resource.dart';
 import '../../icon/gopeed_icons.dart';
 import '../../util/util.dart';
 import 'file_icon.dart';
 import 'responsive_builder.dart';
+import 'segmented_icon_toggle.dart';
 import 'sort_icon_button.dart';
 
 const _toggleSwitchIcons = [Gopeed.file_video, Gopeed.file_audio, Gopeed.file_image];
@@ -46,13 +46,13 @@ class _FileTreeViewState extends State<FileTreeView> {
         key.currentState?.getSelectedValues().where((e) => e != null).length ?? widget.files.length;
     final selectedFileSize = calcSelectedSize(null);
 
-    final filterRow = ToggleSwitch(
-      minHeight: 32,
+    final filterRow = SegmentedIconToggle(
+      height: 32,
       cornerRadius: 4,
-      doubleTapDisable: true,
+      allowDeselect: true,
       inactiveBgColor: theme.resources.dividerStrokeColorDefault,
-      activeBgColor: [theme.accentColor],
-      initialLabelIndex: toggleSwitchIndex,
+      activeBgColor: theme.accentColor,
+      initialIndex: toggleSwitchIndex,
       icons: _toggleSwitchIcons,
       onToggle: (index) {
         toggleSwitchIndex = index;

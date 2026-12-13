@@ -2,16 +2,16 @@ import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons, ToggleSwitch;
+import 'package:fluent_ui/fluent_ui.dart' hide FluentIcons;
 import 'package:fluentui_system_icons/fluentui_system_icons.dart';
 import 'package:get/get.dart';
 import 'package:lecle_downloads_path_provider/lecle_downloads_path_provider.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:toggle_switch/toggle_switch.dart';
 
 import '../../util/message.dart';
 import '../../util/util.dart';
+import 'segmented_icon_toggle.dart';
 
 final deviceInfo = DeviceInfoPlugin();
 
@@ -113,11 +113,11 @@ class _DirectorySelectorState extends State<DirectorySelector> {
       if (Util.isAndroid() && widget.showAndoirdToggle) {
         final isSwitchToDownloadDir = widget.controller.text.endsWith('/Gopeed');
 
-        return ToggleSwitch(
-          initialLabelIndex: isSwitchToDownloadDir ? 1 : 0,
-          totalSwitches: 2,
+        return SegmentedIconToggle(
+          initialIndex: isSwitchToDownloadDir ? 1 : 0,
           icons: const [FluentIcons.home_20_regular, FluentIcons.arrow_download_20_regular],
-          customWidths: const [50, 50],
+          itemWidth: 50,
+          iconSize: 20,
           onToggle: (index) async {
             if (index == 0) {
               widget.controller.text =
