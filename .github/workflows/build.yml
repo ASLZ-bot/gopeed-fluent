@@ -1,27 +1,39 @@
-name: build
+name: Build
 
 on:
-  push:
-    tags:
-      - "v*"
-  workflow_dispatch:
-    inputs:
-      version:
-        description: "Release version (e.g. 1.1.3)"
-        required: false
-        default: "1.1.3"
-        type: string
-      publish_release:
-        description: "Publish to GitHub Releases"
-        required: false
-        default: true
-        type: boolean
   workflow_call:
     inputs:
       version:
+        description: "Explicit version (e.g. 2.0.0). Leave empty for nightly auto-version."
+        required: false
+        default: ""
+        type: string
+      tag_name:
+        description: "Git tag name for the release (e.g. v2.0.0 or nightly)"
         required: true
         type: string
+      release_name:
+        description: "GitHub Release title (defaults to tag_name)"
+        required: false
+        default: ""
+        type: string
+      ref:
+        description: "Git ref to checkout (branch, tag, or SHA)"
+        required: false
+        default: ""
+        type: string
+      prerelease:
+        description: "Mark GitHub Release as pre-release"
+        required: false
+        default: false
+        type: boolean
+      rolling_tag:
+        description: "Move tag to built commit and replace existing release assets"
+        required: false
+        default: false
+        type: boolean
       publish_release:
+        description: "Publish artifacts to GitHub Releases"
         required: false
         default: true
         type: boolean
@@ -39,17 +51,41 @@ jobs:
     outputs:
       version: ${{ steps.ver.outputs.version }}
       tag_name: ${{ steps.ver.outputs.tag_name }}
+      release_name: ${{ steps.ver.outputs.release_name }}
+      sha: ${{ steps.ver.outputs.sha }}
+      build_time: ${{ steps.ver.outputs.build_time }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+
       - id: ver
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "workflow_call" ]; then
+          SHA=$(git rev-parse HEAD)
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          BUILD_TIME=$(date -u +"%Y-%m-%d %H:%M:%S UTC")
+
+          if [ -n "${{ inputs.version }}" ]; then
             V="${{ inputs.version }}"
           else
-            V="${GITHUB_REF#refs/tags/}"
-            V="${V#v}"
+            LATEST_TAG=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
+            BASE_VER="${LATEST_TAG#v}"
+            BASE_VER="${BASE_VER:-0.0.0}"
+            V="${BASE_VER}-nightly.$(date -u +%Y%m%d).${SHORT_SHA}"
           fi
+
+          TAG_NAME="${{ inputs.tag_name }}"
+          RELEASE_NAME="${{ inputs.release_name }}"
+          if [ -z "$RELEASE_NAME" ]; then
+            RELEASE_NAME="$TAG_NAME"
+          fi
+
           echo "version=$V" >> "$GITHUB_OUTPUT"
-          echo "tag_name=v$V" >> "$GITHUB_OUTPUT"
+          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
+          echo "release_name=$RELEASE_NAME" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "build_time=$BUILD_TIME" >> "$GITHUB_OUTPUT"
 
   build-windows:
     needs: [resolve-version]
@@ -57,7 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_call' && needs.resolve-version.outputs.tag_name || '' }}
+          ref: ${{ needs.resolve-version.outputs.sha }}
       - name: Enable long paths
         run: |
           git config --global core.longpaths true
@@ -130,7 +166,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_call' && needs.resolve-version.outputs.tag_name || '' }}
+          ref: ${{ needs.resolve-version.outputs.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -208,7 +244,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'workflow_call' && needs.resolve-version.outputs.tag_name || '' }}
+          ref: ${{ needs.resolve-version.outputs.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version: ${{ env.GO_VERSION }}
@@ -243,7 +279,7 @@ jobs:
   release:
     needs: [resolve-version, build-windows, build-linux, build-macos]
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || ((github.event_name == 'workflow_dispatch' || github.event_name == 'workflow_call') && inputs.publish_release)
+    if: inputs.publish_release
     steps:
       - name: Download all artifacts
         uses: actions/download-artifact@v4
@@ -254,12 +290,69 @@ jobs:
       - name: List assets
         run: ls -la release-assets/
 
-      - name: Publish to GitHub Release
+      - name: Update rolling tag and clean stale release assets
+        if: inputs.rolling_tag
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ needs.resolve-version.outputs.tag_name }}
+          TARGET_SHA: ${{ needs.resolve-version.outputs.sha }}
+        run: |
+          # Force-update or create the rolling tag pointing to the built commit
+          if gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG_NAME}" >/dev/null 2>&1; then
+            gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG_NAME}" \
+              -f sha="${TARGET_SHA}" \
+              -F force=true >/dev/null
+          else
+            gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+              -f ref="refs/tags/${TAG_NAME}" \
+              -f sha="${TARGET_SHA}" >/dev/null
+          fi
+
+          # Remove previous assets from the rolling release so old versions do not accumulate
+          if gh release view "${TAG_NAME}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            ASSET_NAMES=$(gh release view "${TAG_NAME}" --repo "${GITHUB_REPOSITORY}" --json assets -q '.assets[].name')
+            for asset in $ASSET_NAMES; do
+              gh release delete-asset "${TAG_NAME}" "${asset}" --repo "${GITHUB_REPOSITORY}" --yes
+            done
+          fi
+
+      - name: Prepare nightly release notes
+        if: inputs.rolling_tag
+        env:
+          VERSION: ${{ needs.resolve-version.outputs.version }}
+          TARGET_SHA: ${{ needs.resolve-version.outputs.sha }}
+          BUILD_TIME: ${{ needs.resolve-version.outputs.build_time }}
+        run: |
+          cat << EOF > release_body.md
+          Automated nightly build from \`${TARGET_SHA}\`.
+
+          - **Version**: \`${VERSION}\`
+          - **Built at**: ${BUILD_TIME}
+          EOF
+
+      - name: Publish Rolling Pre-release
+        if: inputs.rolling_tag
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.resolve-version.outputs.tag_name }}
-          name: ${{ needs.resolve-version.outputs.tag_name }}
+          name: ${{ needs.resolve-version.outputs.release_name }}
           files: release-assets/*
+          prerelease: true
+          make_latest: false
+          generate_release_notes: false
+          body_path: release_body.md
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish Formal Release
+        if: "!inputs.rolling_tag"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.resolve-version.outputs.tag_name }}
+          name: ${{ needs.resolve-version.outputs.release_name }}
+          files: release-assets/*
+          prerelease: ${{ inputs.prerelease }}
+          make_latest: ${{ inputs.prerelease && 'false' || 'true' }}
           generate_release_notes: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

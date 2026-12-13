@@ -1,0 +1,25 @@
+name: Nightly Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish to rolling nightly Pre-release"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  nightly:
+    uses: ./.github/workflows/build.yml
+    with:
+      tag_name: nightly
+      release_name: Nightly Build
+      prerelease: true
+      rolling_tag: true
+      publish_release: ${{ inputs.publish_release }}
+    permissions:
+      contents: write

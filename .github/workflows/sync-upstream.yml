@@ -14,7 +14,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       synced: ${{ steps.sync.outputs.synced }}
-      version: ${{ steps.sync.outputs.version }}
+      sha: ${{ steps.sync.outputs.sha }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -52,7 +52,7 @@ jobs:
           git rm -r -q --force --ignore-unmatch ui/flutter_old
           git rm -r -q --force .github/workflows
           git checkout HEAD -- .github/workflows
-          git rm -q --force --ignore-unmatch .github/workflows/release.yml .github/workflows/test.yml
+          git rm -q --force --ignore-unmatch .github/workflows/test.yml
 
           # Any remaining conflict is resolved in favor of this fork. Upstream
           # changes that do not conflict are still merged normally.
@@ -73,32 +73,22 @@ jobs:
           fi
 
           git commit --allow-empty -m "chore: sync upstream GopeedLab/gopeed"
+          git push origin main
 
-          # Sync version from upstream's latest stable vX.Y.Z tag; if already
-          # released on origin, append .1, .2, ... for subsequent main commits.
-          UPSTREAM_TAG=$(git ls-remote --tags upstream 'v*' | awk -F'/' '{print $3}' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
-          UPSTREAM_VER="${UPSTREAM_TAG#v}"
-          BASE_VER="${UPSTREAM_VER:-1.0.0}"
-
-          if ! git ls-remote --exit-code --tags origin "refs/tags/v${BASE_VER}" >/dev/null 2>&1; then
-            NEW_VER="${BASE_VER}"
-          else
-            LAST_REV=$(git ls-remote --tags origin "v${BASE_VER}.*" | awk -F'/' '{print $3}' | grep -E "^v${BASE_VER}\.[0-9]+$" | awk -F'.' '{print $NF}' | sort -n | tail -n1)
-            NEW_VER="${BASE_VER}.$(( ${LAST_REV:-0} + 1 ))"
-          fi
-
-          git tag -f "v${NEW_VER}"
-          git push origin main "v${NEW_VER}"
-
+          SHA=$(git rev-parse HEAD)
           echo "synced=true" >> "$GITHUB_OUTPUT"
-          echo "version=${NEW_VER}" >> "$GITHUB_OUTPUT"
+          echo "sha=${SHA}" >> "$GITHUB_OUTPUT"
 
-  release:
+  nightly:
     needs: sync
     if: needs.sync.outputs.synced == 'true'
     uses: ./.github/workflows/build.yml
     with:
-      version: ${{ needs.sync.outputs.version }}
+      tag_name: nightly
+      release_name: Nightly Build
+      ref: ${{ needs.sync.outputs.sha }}
+      prerelease: true
+      rolling_tag: true
       publish_release: true
     permissions:
       contents: write
