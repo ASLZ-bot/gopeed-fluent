@@ -1776,6 +1776,10 @@ func (f *Fetcher) downloadChunkOnce(conn *connection, client *http.Client, buf [
 		f.connMu.Unlock()
 	}
 	if !f.meta.Res.Range && resp.StatusCode == base.HttpCodeOK {
+		// The server may switch encodings between Resolve and a full retry.
+		if resp.Uncompressed {
+			intentionalRestart = true
+		}
 		if intentionalRestart {
 			if resp.ContentLength >= 0 {
 				if err := f.resizeSequentialResource(resp.ContentLength); err != nil {
@@ -2813,6 +2817,10 @@ func (f *Fetcher) Close() error {
 func (f *Fetcher) Meta() *fetcher.FetcherMeta {
 	return f.meta
 }
+
+// ResourceLocker guards changes to range support and both published sizes
+// while a download is running, including the transition from a hint at EOF.
+func (f *Fetcher) ResourceLocker() sync.Locker { return &f.connMu }
 
 func (f *Fetcher) Stats() *fetcher.Stats {
 	f.connMu.Lock()
