@@ -8,7 +8,7 @@
 #define MyAppPublisher "Minessential"
 #endif
 #ifndef MyAppURL
-#define MyAppURL "https://github.com/AsabaLazy/gopeed-fluent"
+#define MyAppURL "https://github.com/ASLZ-bot/gopeed-fluent"
 #endif
 #ifndef MyAppExeName
 #define MyAppExeName "gopeed.exe"

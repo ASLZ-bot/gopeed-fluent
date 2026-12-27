@@ -13,7 +13,7 @@
 
 ## 下載
 
-[最新版本](https://github.com/AsabaLazy/gopeed-fluent/releases/latest)
+[最新版本](https://github.com/ASLZ-bot/gopeed-fluent/releases/latest)
 
 ## 授權條款
 

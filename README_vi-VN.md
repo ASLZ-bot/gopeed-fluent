@@ -13,7 +13,7 @@
 
 ## Tải xuống
 
-[Bản phát hành mới nhất](https://github.com/AsabaLazy/gopeed-fluent/releases/latest)
+[Bản phát hành mới nhất](https://github.com/ASLZ-bot/gopeed-fluent/releases/latest)
 
 ## Giấy phép
 
