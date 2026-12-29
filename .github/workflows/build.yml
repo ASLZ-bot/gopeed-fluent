@@ -225,7 +225,7 @@ jobs:
           Priority: optional
           Architecture: amd64
           Depends: libgtk-3-0, libwebkit2gtk-4.1-0, libayatana-appindicator3-1, libkeybinder-3.0-0
-          Maintainer: AsabaLazy <https://github.com/AsabaLazy/gopeed-fluent>
+          Maintainer: ASLZ-bot <https://github.com/ASLZ-bot/gopeed-fluent>
           Description: High speed downloader with Fluent UI
           EOF
           sed -i 's/^[ \t]*//' "$PKG_DIR/DEBIAN/control"
